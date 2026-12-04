@@ -351,10 +351,19 @@ def _ads_tab():
 
 
 def environment_gallery():
-    tabs = W.Tab(children=[_navigation_tab(), _pricing_tab(), _ads_tab()])
-    for i, t in enumerate(["Navigation", "Airline pricing", "Ad selection"]):
-        tabs.set_title(i, t)
-    display(tabs)
+    # Toggle buttons instead of ipywidgets.Tab, which Google Colab does not always display.
+    names = ["Navigation", "Airline pricing", "Ad selection"]
+    panels = [_navigation_tab(), _pricing_tab(), _ads_tab()]
+    pick = W.ToggleButtons(options=names, value=names[0], description="Environment",
+                           style={"button_width": "150px", "description_width": "90px"})
+
+    def show(_=None):
+        for name, panel in zip(names, panels):
+            panel.layout.display = "flex" if name == pick.value else "none"
+
+    pick.observe(show, "value")
+    show()
+    display(W.VBox([pick] + panels))
 
 
 # ==========================================================================
