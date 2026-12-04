@@ -30,6 +30,9 @@ class GridView(anywidget.AnyWidget):
     highlight = traitlets.Dict({}).tag(sync=True)
     path = traitlets.List([]).tag(sync=True)
     path_color = traitlets.Unicode("#2f4b7c").tag(sync=True)
+    paths = traitlets.List([]).tag(sync=True)
+    markers = traitlets.List([]).tag(sync=True)
+    cmap = traitlets.Unicode("value").tag(sync=True)
     title = traitlets.Unicode("").tag(sync=True)
     vmin = traitlets.Any(None).tag(sync=True)
     vmax = traitlets.Any(None).tag(sync=True)
@@ -53,7 +56,8 @@ class GridView(anywidget.AnyWidget):
     def set_env(self, env):
         self.layout = {"size": env.size, "walls": sorted(env.walls), "goals": sorted(env.goals),
                        "pits": sorted(env.pits), "start": env.start}
-        self.cell_px = self._fixed_px or (84 if env.size <= 4 else 68)
+        self.cell_px = self._fixed_px or (84 if env.size <= 4 else 68 if env.size <= 5 else 56 if env.size <= 7
+                                          else 40 if env.size <= 11 else 22)
 
     def on(self, kind, fn):
         """Register fn(cell) for 'click' or fn() for 'tick'."""
@@ -69,6 +73,13 @@ class GridView(anywidget.AnyWidget):
             fn(int(content["cell"]))
         else:
             fn()
+
+
+class ScenePlayer(anywidget.AnyWidget):
+    """Animates a whole episode sent from Python: {'kind': 'elevator' | 'car', 'frames': [...], ...}."""
+    _esm = (_HERE / "scene.js").read_text()
+    episode = traitlets.Dict({}).tag(sync=True)
+    speed = traitlets.Float(1.0).tag(sync=True)
 
 
 def clean(values, env):

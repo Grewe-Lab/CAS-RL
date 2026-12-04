@@ -32,6 +32,8 @@ class GridWorld:
     pit_reward: float = -10.0
     default_gamma: float = 1.0
     noise: float = 0.0              # probability that the robot slips into another direction
+    goal_rewards: dict = field(default_factory=dict)   # per-goal rewards, overriding goal_reward
+    max_episode_steps: int = 200
 
     # ---------------------------------------------------------------- basics
     @property
@@ -60,6 +62,8 @@ class GridWorld:
         return [s for s in self.states if not self.is_terminal(s)]
 
     def reward_for_entering(self, s2):
+        if s2 in self.goal_rewards:
+            return self.goal_rewards[s2]
         if s2 in self.goals:
             return self.goal_reward
         if s2 in self.pits:
@@ -315,7 +319,7 @@ class QLearner:
         self.episode_return = 0.0
         self.episode_steps = 0
         self.returns = []          # one entry per finished episode
-        self.max_episode_steps = 200
+        self.max_episode_steps = getattr(env, "max_episode_steps", 200)
 
     def reset_episode(self):
         self.state, self.episode_return, self.episode_steps = self.env.start, 0.0, 0

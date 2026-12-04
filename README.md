@@ -9,9 +9,11 @@ Interactive Reinforcement Learning tutorial for the CAS ETH AIT course (Module 4
 
 | Path | Contents |
 |---|---|
-| `RL_tutorial.ipynb` | The notebook: eight stations that follow the blackboard session and the lecture notes |
-| `rl_tutorial/gridworld.py` | Gridworlds (Grid 1 = lecture notes, Grids 2–4 = last year's grids), dynamic programming, tabular Q-learning |
-| `rl_tutorial/business.py` | Simulated airline pricing (with an exact optimal policy) and ad selection (a bandit) |
+| `RL_tutorial.ipynb` | The notebook: six stations that follow the blackboard session and the lecture notes |
+| `rl_tutorial/gridworld.py` | Gridworlds (Grid 1 = lecture notes, Grids 2–4 = last year's grids), value computations, tabular Q-learning |
+| `rl_tutorial/arenas.py` | Large arena, two-treasures arena, maze, coin loop (reward hacking) |
+| `rl_tutorial/worlds.py` | Simulated stock trading, elevator and self-driving car, with their policies |
+| `rl_tutorial/gallery.py`, `scene.js` | Station 2: the environment gallery and the elevator/car animation |
 | `rl_tutorial/cartpole_core.py` | CartPole with adjustable physics, DQN agent |
 | `rl_tutorial/cartpole_lab.py`, `cartpole_view.js` | Interactive CartPole training widget |
 | `rl_tutorial/stations.py` | One function per notebook station |

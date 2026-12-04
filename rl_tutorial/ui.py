@@ -83,6 +83,43 @@ def nice(x):
     return fmt(x, 2 if abs(x) < 10 else 1)
 
 
+def guard():
+    """Returns (safe, err): wrap callbacks with safe(fn) so that errors appear on screen in `err`
+    instead of disappearing silently in the browser console."""
+    import traceback
+    err = W.HTML()
+
+    def safe(fn):
+        def wrapped(*a, **k):
+            try:
+                return fn(*a, **k)
+            except Exception as e:
+                tb = traceback.format_exc().splitlines()[-3:]
+                err.value = (f"<div style='color:#c62828;font-size:13px'><b>Something went wrong:</b> {e!r}"
+                             f"<br><span style='font-size:11px'>{'<br>'.join(tb)}</span><br>"
+                             f"Re-run this cell to reset the widget.</div>")
+        return wrapped
+    return safe, err
+
+
+def bar_chart(out, res, title, ylabel):
+    with out:
+        out.clear_output(wait=True)
+        fig, ax = plt.subplots(figsize=(6.4, 3.0))
+        names = list(res)
+        means = [np.mean(res[n]) for n in names]
+        sems = [np.std(res[n]) / np.sqrt(len(res[n])) for n in names]
+        colors = [GREEN if n.startswith("Optimal") or n.startswith("Oracle") else BLUE for n in names]
+        ax.barh(range(len(names)), means, xerr=sems, color=colors, alpha=0.85)
+        ax.set_yticks(range(len(names)), [n.replace(": ", ":\n", 1) if len(n) > 28 else n for n in names])
+        ax.invert_yaxis()
+        for i, m in enumerate(means):
+            ax.text(m, i, f"  {m:,.0f}" if abs(m) >= 100 else f"  {m:.1f}", va="center", fontsize=10)
+        ax.set_xlabel(ylabel); ax.set_title(title, fontsize=11)
+        ax.axvline(0, color="#9aa5b1", lw=0.8)
+        plt.tight_layout(); plt.show()
+
+
 # --------------------------------------------------------------------------
 # routes on a grid (for the return station)
 # --------------------------------------------------------------------------

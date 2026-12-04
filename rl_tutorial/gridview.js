@@ -18,6 +18,14 @@ function colour(t) {
   return `rgb(${c[0]},${c[1]},${c[2]})`;
 }
 
+// visits: white -> deep blue
+function blues(t) {
+  t = Math.max(0, Math.min(1, t));
+  const a = [255, 255, 255], b = [8, 69, 148];
+  const c = a.map((x, i) => Math.round(x + (b[i] - x) * Math.pow(t, 0.6)));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+
 function fmt(v) {
   if (v === null || v === undefined || Number.isNaN(v)) return "";
   if (Math.abs(v - Math.round(v)) < 1e-6) return String(Math.round(v)).replace("-", "−");
@@ -70,7 +78,7 @@ function render({ model, el }) {
       if (walls.has(s)) fill = "#52606d";
       else if (goals.has(s)) fill = "#b7e4c7";
       else if (pits.has(s)) fill = "#f3c4c4";
-      else if (vals && vals[s] !== null) fill = colour(norm(vals[s]));
+      else if (vals && vals[s] !== null) fill = model.get("cmap") === "visits" ? blues(norm(vals[s])) : colour(norm(vals[s]));
       if (hl[s]) fill = hl[s];
       mk("rect", { x, y, width: px, height: px, fill, stroke: "#9aa5b1", "stroke-width": 1 }, g);
 
@@ -144,6 +152,32 @@ function render({ model, el }) {
       mk("polyline", { points: pts, fill: "none", stroke: model.get("path_color"), "stroke-width": 4,
                        "stroke-linejoin": "round", "stroke-linecap": "round", opacity: 0.85 }, svg);
     }
+    // many paths (e.g. 100 episodes), drawn faintly
+    const paths = model.get("paths") || [];
+    paths.forEach(p => {
+      if (p.length < 2) return;
+      const pts = p.map(s => `${pad + (s % n) * px + px / 2},${pad + Math.floor(s / n) * px + px / 2}`).join(" ");
+      mk("polyline", { points: pts, fill: "none", stroke: model.get("path_color"), "stroke-width": Math.max(1, px / 14),
+                       "stroke-linejoin": "round", opacity: 0.12 }, svg);
+    });
+    // markers: reward labels on goals, coins
+    (model.get("markers") || []).forEach(m => {
+      const x = pad + (m.cell % n) * px, y = pad + Math.floor(m.cell / n) * px;
+      if (m.kind === "coin" || m.kind === "coin_spot") {
+        const on = m.kind === "coin";
+        mk("circle", { cx: x + px / 2, cy: y + px / 2, r: px * 0.26, fill: on ? "#f6c945" : "none",
+                       stroke: on ? "#b7791f" : "#cbd2d9", "stroke-width": 2, "stroke-dasharray": on ? "" : "4 3" }, svg);
+        if (m.text) {
+          const t = mk("text", { x: x + px / 2, y: y + px / 2 + 4, "text-anchor": "middle", "font-size": Math.max(10, px / 6),
+                                 "font-weight": 700, fill: "#7c4a03" }, svg);
+          t.textContent = m.text;
+        }
+      } else if (m.text) {
+        const t = mk("text", { x: x + px - 4, y: y + px - 5, "text-anchor": "end", "font-size": Math.max(10, px / 6),
+                               "font-weight": 700, fill: "#1b4332" }, svg);
+        t.textContent = m.text;
+      }
+    });
     // robot
     if (agent >= 0) {
       const cx = pad + (agent % n) * px + px / 2, cy = pad + Math.floor(agent / n) * px + px / 2, R = px * 0.24;
@@ -155,7 +189,7 @@ function render({ model, el }) {
     }
   }
 
-  ["layout", "values", "qvalues", "labels", "highlight", "arrows", "agent", "fog", "path", "title",
+  ["layout", "values", "qvalues", "labels", "highlight", "arrows", "agent", "fog", "path", "paths", "markers", "cmap", "title",
    "show_values", "show_q_numbers", "show_ids", "vmin", "vmax", "cell_px", "clickable"].forEach(k => model.on(`change:${k}`, draw));
   draw();
 
