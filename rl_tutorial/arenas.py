@@ -1,8 +1,8 @@
 """Extra gridworlds for the navigation and Q-learning stations.
 
 * large_arena(): an open 25x25 arena to watch how different policies move.
-* two_treasures(): a small reward next to the start and a big one further away (exploration).
-* maze(): an 11x11 maze with a small reward in a side room just short of the real exit (exploration).
+* two_treasures(): a small reward near the start and a big one in the far corner (exploration).
+* maze(): an 11x11 maze with a small reward in a side room and a big exit elsewhere (exploration).
 * CoinLoop: coins that respawn on the other side when collected (reward hacking).
 """
 from __future__ import annotations
@@ -20,11 +20,11 @@ def large_arena(size: int = 25) -> GridWorld:
 
 
 def two_treasures() -> GridWorld:
-    """7x7 arena. Start bottom middle; a small treasure (+2) two steps to the left;
-    a big treasure (+30) five steps away, up and to the right. Every step costs -1."""
+    """7x7 arena. Start bottom middle; a small treasure (+2) on the left edge, five steps away;
+    a big treasure (+30) in the top right corner, nine steps away. Every step costs -1."""
     n = 7
     cell = lambda r, c: r * n + c
-    small, big = cell(6, 1), cell(3, 5)
+    small, big = cell(4, 0), cell(0, 6)
     return GridWorld(name="Two treasures", size=n, goals={small, big}, start=cell(6, 3),
                      step_reward=-1, goal_rewards={small: 2, big: 30}, default_gamma=0.95,
                      max_episode_steps=200)
@@ -52,12 +52,12 @@ def _carve_maze(n, seed, braid):
 
 
 def maze() -> GridWorld:
-    """11x11 maze. The exit (+40) is top right. A side room just before it holds a small reward (+2).
+    """11x11 maze. The exit (+40) is in the top-left corner area; a side room on the right holds a small reward (+2).
     Every step costs -1. A purely greedy robot settles for the side room; exploring robots find the exit."""
     n = 11
     w = _carve_maze(n, seed=2, braid=0.15)
     walls = {r * n + c for r in range(n) for c in range(n) if w[r, c]}
-    start, exit_, side = (n - 2) * n + 1, n + (n - 2), 53
+    start, exit_, side = (n - 2) * n + 1, 2 * n + 1, 53
     assert side not in walls and exit_ not in walls
     return GridWorld(name="Maze", size=n, walls=walls, goals={side, exit_}, start=start,
                      step_reward=-1, goal_rewards={side: 2, exit_: 40}, default_gamma=0.97,
@@ -67,7 +67,7 @@ def maze() -> GridWorld:
 # --------------------------------------------------------------------------
 class CoinLoop(GridWorld):
     """7x7 arena with an exit (+10, ends the episode) and two coin spots. Only one coin is there at a time:
-    collecting it (+2) makes the other one appear. The state is (cell, which coin is out), so the
+    collecting it (+5) makes the other one appear. The state is (cell, which coin is out), so the
     environment stays Markov. States are numbered cell + n_cells * phase."""
 
     def __init__(self, noise=0.0):
@@ -76,7 +76,7 @@ class CoinLoop(GridWorld):
         super().__init__(name="Coin loop", size=n, goals={cell(0, 6)}, start=cell(6, 0), step_reward=0.0,
                          goal_reward=10.0, default_gamma=0.95, noise=noise, max_episode_steps=200)
         self.coins = (cell(3, 1), cell(3, 5))
-        self.coin_reward = 2.0
+        self.coin_reward = 5.0
 
     # -- state bookkeeping ------------------------------------------------
     @property
