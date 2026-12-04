@@ -1,4 +1,4 @@
-"""Simulated environments for the gallery: stock trading, an elevator and a self-driving car.
+"""Simulated environments for the gallery: stock trading and a self-driving car.
 
 All numbers are invented and kept simple on purpose.
 """
@@ -60,6 +60,7 @@ def run_trading(policy, rng, prices=None):
     P = simulate_prices(rng) if prices is None else prices
     shares, cash = np.zeros(len(STOCKS)), START_CASH
     value, trades = [START_CASH], []
+    holdings, cash_series = [shares.copy()], [cash]       # what the agent owns at the end of each day
     for t in range(DAYS):
         acts = policy(t, P, shares, cash, rng)
         for i in rng.permutation(len(STOCKS)):
@@ -69,116 +70,9 @@ def run_trading(policy, rng, prices=None):
             elif a < 0 and shares[i] >= LOT:
                 shares[i] -= LOT; cash += LOT * P[t, i]; trades.append((t, i, "sell"))
         value.append(cash + shares @ P[t + 1])
-    return dict(prices=P, value=np.array(value), trades=trades, shares=shares, cash=cash)
-
-
-# ==========================================================================
-# Elevator
-# ==========================================================================
-FLOORS, CAPACITY, ELEV_STEPS = 6, 6, 180
-UP, DOWN, OPEN = 0, 1, 2
-
-
-class Elevator:
-    """One elevator, six floors (0 = ground). Each step people may arrive: in the morning most arrive at
-    the ground floor and want to go up. Actions: up, down, open doors (people leave and board).
-    Reward each step: minus the number of people waiting or riding."""
-
-    def __init__(self, rng):
-        self.rng = rng
-        self.floor = 0
-        self.riders = []                       # destination floors
-        self.waiting = [[] for _ in range(FLOORS)]
-
-    def arrivals(self):
-        if self.rng.random() < 0.35:           # someone at the ground floor going up
-            self.waiting[0].append(int(self.rng.randint(1, FLOORS)))
-        for f in range(1, FLOORS):
-            if self.rng.random() < 0.04:       # someone upstairs, mostly going down
-                dest = 0 if self.rng.random() < 0.7 else int(self.rng.choice([g for g in range(FLOORS) if g != f]))
-                self.waiting[f].append(dest)
-
-    def step(self, action):
-        moved = 0
-        if action == UP and self.floor < FLOORS - 1:
-            self.floor += 1
-        elif action == DOWN and self.floor > 0:
-            self.floor -= 1
-        elif action == OPEN:
-            before = len(self.riders)
-            self.riders = [d for d in self.riders if d != self.floor]
-            moved = before - len(self.riders)
-            while self.waiting[self.floor] and len(self.riders) < CAPACITY:
-                self.riders.append(self.waiting[self.floor].pop(0))
-        self.arrivals()
-        n_wait = sum(len(w) for w in self.waiting)
-        return -(n_wait + len(self.riders)), moved
-
-    def snapshot(self, action, reward, delivered):
-        return dict(floor=self.floor, doors=action == OPEN, riders=len(self.riders),
-                    waiting=[len(w) for w in self.waiting], reward=reward, delivered=delivered)
-
-
-def _el_random(e, state):
-    return int(e.rng.randint(3))
-
-
-def _el_lazy(e, state):
-    """Wait at the ground floor with doors open; only move to drop off riders."""
-    if e.riders:
-        target = e.riders[0]
-        return OPEN if target == e.floor else (UP if target > e.floor else DOWN)
-    return OPEN if e.floor == 0 else DOWN
-
-
-def _el_sweep(e, state):
-    """Go up and down the whole building, opening the doors on every floor."""
-    if not state.get("opened"):
-        state["opened"] = True
-        return OPEN
-    state["opened"] = False
-    d = state.setdefault("dir", UP)
-    if e.floor == FLOORS - 1:
-        d = DOWN
-    elif e.floor == 0:
-        d = UP
-    state["dir"] = d
-    return d
-
-
-def _el_nearest(e, state):
-    """Serve the nearest floor where someone wants to get off or on."""
-    if e.floor in e.riders or (e.waiting[e.floor] and len(e.riders) < CAPACITY):
-        return OPEN
-    targets = set(e.riders)
-    if len(e.riders) < CAPACITY:                      # only pick people up if there is room
-        targets |= {f for f in range(FLOORS) if e.waiting[f]}
-    targets.discard(e.floor)
-    if not targets:
-        return OPEN if e.floor == 0 else DOWN
-    t = min(targets, key=lambda f: (abs(f - e.floor), f))
-    return UP if t > e.floor else DOWN
-
-
-ELEVATOR_POLICIES = {
-    "Random buttons": _el_random,
-    "Lazy: wait at the ground floor": _el_lazy,
-    "Sweep: up and down, stop everywhere": _el_sweep,
-    "Nearest request first": _el_nearest,
-}
-
-
-def run_elevator(policy, rng, record=True):
-    e, state = Elevator(rng), {}
-    frames, total, delivered = [], 0.0, 0
-    for _ in range(ELEV_STEPS):
-        a = policy(e, state)
-        r, moved = e.step(a)
-        total += r
-        delivered += moved
-        if record:
-            frames.append(e.snapshot(a, r, delivered))
-    return total, frames
+        holdings.append(shares.copy()); cash_series.append(cash)
+    return dict(prices=P, value=np.array(value), trades=trades, shares=shares, cash=cash,
+                holdings=np.array(holdings), cash_series=np.array(cash_series))
 
 
 # ==========================================================================

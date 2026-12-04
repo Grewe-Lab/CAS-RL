@@ -1,4 +1,4 @@
-"""Station 2: a gallery of environments, each with several policies to compare."""
+"""Station 2: a gallery of environments (navigation, stock trading, a self-driving car), each with several policies."""
 from __future__ import annotations
 
 import ipywidgets as W
@@ -179,52 +179,79 @@ STOCK_COLORS = ["#2f4b7c", "#e3a008", "#2e7d32", "#9c27b0", "#c62828"]
 
 def _trading_tab():
     safe, err = guard()
+    player = ScenePlayer(hint="Press Start to watch the robot trade, day by day")
     pol = W.Dropdown(options=list(WD.TRADING_POLICIES), value=list(WD.TRADING_POLICIES)[0], description="Policy",
                      style={"description_width": "60px"}, layout=W.Layout(width="420px"))
-    b_run = button("Simulate one year", "info", "play", width="170px")
+    speed = W.ToggleButtons(options=[("1x", 1.0), ("2x", 2.0), ("4x", 4.0)], value=1.0, description="Speed",
+                            style={"button_width": "40px", "description_width": "50px"})
+    b_start = button("Start", "success", "play", width="120px")
+    b_reset = button("Reset", "warning", "undo", width="110px")
+    b_new = button("New year", "", "refresh", width="130px")
     b_cmp = button("Compare policies", "", "bar-chart", width="170px")
-    out = W.Output()
+    info, out = html("", 13.5), W.Output()
     rng = np.random.RandomState()
+    st = {"prices": None}
 
-    def run(*_):
-        r = WD.run_trading(WD.TRADING_POLICIES[pol.value], rng)
-        P, days = r["prices"], np.arange(WD.DAYS + 1)
-        with out:
-            out.clear_output(wait=True)
-            fig, (a1, a2) = plt.subplots(1, 2, figsize=(12, 3.8), gridspec_kw={"width_ratios": [1.6, 1]})
-            for i, name in enumerate(WD.STOCKS):
-                a1.plot(days, P[:, i], color=STOCK_COLORS[i], lw=1.4, label=name)
-                b = [t for t, k, kind in r["trades"] if k == i and kind == "buy"]
-                s = [t for t, k, kind in r["trades"] if k == i and kind == "sell"]
-                a1.scatter(b, P[b, i], marker="^", color=STOCK_COLORS[i], s=22, zorder=3)
-                a1.scatter(s, P[s, i], marker="v", facecolor="white", edgecolor=STOCK_COLORS[i], s=22, zorder=3)
-            a1.set_xlabel("trading day"); a1.set_ylabel("price")
-            a1.legend(fontsize=8.5, ncol=5, loc="upper center", bbox_to_anchor=(0.5, -0.16), frameon=False)
-            a1.set_title("State: prices.  Actions: ▲ buy, ▽ sell", fontsize=11)
-            a2.plot(days, r["value"], color=BLUE, lw=2)
-            a2.axhline(WD.START_CASH, color=MUTED, ls="--", lw=1)
-            gain = r["value"][-1] - WD.START_CASH
-            a2.set_title(f"Portfolio value: {'+' if gain >= 0 else '−'}{abs(gain):,.0f} after one year", fontsize=11)
-            a2.set_xlabel("trading day")
-            plt.tight_layout(); plt.show()
+    def build():
+        """Run the chosen policy on the current year's prices and send the whole year to the browser."""
+        if st["prices"] is None:
+            st["prices"] = WD.simulate_prices(rng)
+        r = WD.run_trading(WD.TRADING_POLICIES[pol.value], rng, prices=st["prices"])
+        P = r["prices"]
+        player.playing = False
+        player.episode = dict(kind="trading", n=WD.DAYS + 1, fps=12, label=pol.value, names=WD.STOCKS,
+                              colors=STOCK_COLORS, prices=P.round(2).tolist(),
+                              trades=[[int(t), int(i), k] for t, i, k in r["trades"]],
+                              value=r["value"].round(1).tolist(), holdings=r["holdings"].tolist(),
+                              cash=r["cash_series"].round(1).tolist(), start_cash=WD.START_CASH,
+                              price_min=float(np.floor(P.min() / 10) * 10), price_max=float(np.ceil(P.max() / 10) * 10),
+                              value_min=float(min(r["value"].min(), WD.START_CASH) * 0.98),
+                              value_max=float(max(r["value"].max(), WD.START_CASH) * 1.02))
+        set_html(info, f"Ready: one year of <i>{pol.value}</i>. Change the policy to replay the <b>same</b> year with "
+                       f"another policy; press <b>New year</b> for new prices.", 13.5)
+        st["built"] = True
+
+    def set_start_label(playing):
+        b_start.description, b_start.icon = ("Pause", "pause") if playing else ("Start", "play")
+
+    def start(*_):
+        if not st.get("built"):
+            build()
+        if player.playing:
+            player.playing = False
+        else:
+            player.playing = True
+
+    def reset(*_):
+        player.playing = False
+        player.reset += 1
+
+    def new_year(*_):
+        st["prices"] = None
+        build()
+        player.reset += 1
+
+    def policy_changed(*_):
+        if st.get("built"):
+            build()
+            player.reset += 1
 
     def compare(*_):
         res = {n: [WD.run_trading(p, rng)["value"][-1] - WD.START_CASH for _ in range(200)]
                for n, p in WD.TRADING_POLICIES.items()}
         bar_chart(out, res, "Average profit over 200 simulated years", "profit")
 
-    b_run.on_click(safe(run)); b_cmp.on_click(safe(compare))
-    return W.VBox([err, html(card(TRADE_CARD)), html(DISCLAIMER), pol, W.HBox([b_run, b_cmp]), out])
+    player.observe(lambda c: set_start_label(c["new"]), "playing")
+    speed.observe(lambda c: setattr(player, "speed", c["new"]), "value")
+    b_start.on_click(safe(start)); b_reset.on_click(safe(reset)); b_new.on_click(safe(new_year))
+    b_cmp.on_click(safe(compare)); pol.observe(safe(policy_changed), "value")
+    return W.VBox([err, html(card(TRADE_CARD)), html(DISCLAIMER), W.HBox([pol, speed]),
+                   W.HBox([b_start, b_reset, b_new, b_cmp]), info, player, out])
 
 
 # ==========================================================================
-# Elevator and car: animated episodes
+# Self-driving car: animated episodes
 # ==========================================================================
-ELEV_CARD = [("Agent", "the elevator controller"), ("Environment", "a 6-floor office building in the morning"),
-             ("State", "where the elevator is, who is inside, how many wait on each floor"),
-             ("Action", "go up, go down, or open the doors"),
-             ("Reward", "−1 for every person waiting or riding, every step"),
-             ("MDP or POMDP?", "POMDP in reality: you do not know who will arrive next")]
 CAR_CARD = [("Agent", "the steering controller of a car"), ("Environment", "a road with straights and bends"),
             ("State", "distance from the centre line, and the angle between car and road"),
             ("Action", "steer left, straight or right"),
@@ -234,7 +261,7 @@ CAR_CARD = [("Agent", "the steering controller of a car"), ("Environment", "a ro
 
 def _scene_tab(card_rows, policies, run_fn, kind, plot_fn, title_cmp, ylabel_cmp):
     safe, err = guard()
-    player = ScenePlayer()
+    player = ScenePlayer(hint="Press “Run one episode” to watch the agent")
     pol = W.Dropdown(options=list(policies), value=list(policies)[0], description="Policy",
                      style={"description_width": "60px"}, layout=W.Layout(width="400px"))
     speed = W.ToggleButtons(options=[("1x", 1.0), ("2x", 2.0), ("4x", 4.0)], value=1.0, description="Speed",
@@ -247,6 +274,7 @@ def _scene_tab(card_rows, policies, run_fn, kind, plot_fn, title_cmp, ylabel_cmp
     def run(*_):
         total, frames, extra = run_fn(policies[pol.value], rng)
         player.episode = dict(kind=kind, frames=frames, label=pol.value, **extra)
+        player.playing = True
         plot_fn(out, frames, total)
 
     def compare(*_):
@@ -256,23 +284,6 @@ def _scene_tab(card_rows, policies, run_fn, kind, plot_fn, title_cmp, ylabel_cmp
     b_run.on_click(safe(run)); b_cmp.on_click(safe(compare))
     speed.observe(lambda c: setattr(player, "speed", c["new"]), "value")
     return W.VBox([err, html(card(card_rows)), W.HBox([pol, speed]), W.HBox([b_run, b_cmp]), player, out])
-
-
-def _elevator_run(policy, rng, record=True):
-    total, frames = WD.run_elevator(policy, rng, record=record)
-    return total, frames, dict(floors=WD.FLOORS, fps=6)
-
-
-def _elevator_plot(out, frames, total):
-    with out:
-        out.clear_output(wait=True)
-        fig, ax = plt.subplots(figsize=(9, 2.6))
-        t = np.arange(1, len(frames) + 1)
-        ax.plot(t, [sum(f["waiting"]) for f in frames], color="#c05621", lw=2, label="waiting")
-        ax.plot(t, [f["riders"] for f in frames], color=BLUE, lw=2, label="riding")
-        ax.set_xlabel("step"); ax.set_ylabel("people"); ax.legend(fontsize=9)
-        ax.set_title(f"Return (sum of rewards): {total:,.0f}.   Delivered: {frames[-1]['delivered']} people", fontsize=11)
-        plt.tight_layout(); plt.show()
 
 
 def _car_run(policy, rng, record=True):
@@ -300,10 +311,8 @@ def _car_plot(out, frames, total):
 # ==========================================================================
 def environment_gallery():
     """Buttons to switch between environments (ipywidgets.Tab does not always display in Colab)."""
-    names = ["Navigation", "Stock trading", "Elevator", "Self-driving car"]
+    names = ["Navigation", "Stock trading", "Self-driving car"]
     panels = [_navigation_tab(), _trading_tab(),
-              _scene_tab(ELEV_CARD, WD.ELEVATOR_POLICIES, _elevator_run, "elevator", _elevator_plot,
-                         "Average return over 60 mornings", "return (higher = less waiting)"),
               _scene_tab(CAR_CARD, WD.CAR_POLICIES, _car_run, "car", _car_plot,
                          "Average return over 60 drives", "return (higher = closer to the centre)")]
     pick = W.ToggleButtons(options=names, value=names[0], style={"button_width": "150px"})

@@ -76,10 +76,14 @@ class GridView(anywidget.AnyWidget):
 
 
 class ScenePlayer(anywidget.AnyWidget):
-    """Animates a whole episode sent from Python: {'kind': 'elevator' | 'car', 'frames': [...], ...}."""
+    """Animates a whole episode sent from Python: {'kind': 'trading' | 'car', ...}.
+    `playing` starts / pauses it (the browser sets it to False at the end); increasing `reset` rewinds."""
     _esm = (_HERE / "scene.js").read_text()
     episode = traitlets.Dict({}).tag(sync=True)
     speed = traitlets.Float(1.0).tag(sync=True)
+    playing = traitlets.Bool(False).tag(sync=True)
+    reset = traitlets.Int(0).tag(sync=True)
+    hint = traitlets.Unicode("Press Start").tag(sync=True)
 
 
 def clean(values, env):
