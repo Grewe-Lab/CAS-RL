@@ -1,0 +1,16 @@
+\documentclass[border=6pt]{standalone}
+\usepackage{tikz}\usetikzlibrary{calc,arrows.meta}
+\usepackage[scaled]{helvet}\renewcommand{\familydefault}{\sfdefault}\usepackage{sansmath}\sansmath
+\definecolor{intbg}{RGB}{236,243,250}\definecolor{defbg}{RGB}{245,240,238}
+\begin{document}
+\begin{tikzpicture}[box/.style={draw,thick,rounded corners,text width=5.6cm,minimum height=1.7cm,align=center}]
+\node[box,fill=intbg] (agent) at (0,3) {\textbf{Agent}\\[2pt]\small builds a state $s_t$ from what it sensed,\\\small then chooses an action with its policy $\pi$};
+\node[box,fill=defbg] (env) at (0,0) {\textbf{Environment}\\[2pt]\small the grid, a market, customers, a user};
+\draw[-{Stealth[length=3mm]},very thick] (agent.east) -- ++(1.6,0) |- (env.east)
+  node[pos=0.25,right,align=left]{\textbf{action} $a_t$\\\small(acting)};
+\draw[-{Stealth[length=3mm]},very thick] ($(env.west)+(0,0.35)$) -- ++(-1.3,0) |- ($(agent.west)+(0,-0.35)$)
+  node[pos=0.25,left,align=right]{\textbf{next state} $s_{t+1}$\\\small (sensing)};
+\draw[-{Stealth[length=3mm]},very thick,dashed,orange!80!black] ($(env.west)+(0,-0.35)$) -- ++(-4.4,0) |- ($(agent.west)+(0,0.35)$)
+  node[pos=0.25,left,align=right]{\textbf{reward} $r_{t+1}$\\\small(the extra signal)};
+\end{tikzpicture}
+\end{document}

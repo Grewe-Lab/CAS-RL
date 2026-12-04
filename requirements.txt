@@ -1,0 +1,7 @@
+# Preinstalled in Google Colab except anywidget and gymnasium (the setup cell installs those).
+numpy
+matplotlib
+torch
+ipywidgets>=8
+anywidget
+gymnasium>=1.0

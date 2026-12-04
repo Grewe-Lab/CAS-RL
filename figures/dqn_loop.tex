@@ -1,0 +1,19 @@
+\documentclass[border=6pt]{standalone}
+\usepackage{tikz}\usetikzlibrary{calc,arrows.meta}
+\usepackage[scaled]{helvet}\renewcommand{\familydefault}{\sfdefault}\usepackage{sansmath}\sansmath
+\definecolor{defbg}{RGB}{245,240,238}\definecolor{intbg}{RGB}{236,243,250}\definecolor{cardbg}{RGB}{243,247,241}\definecolor{orient}{RGB}{235,235,235}
+\begin{document}
+\begin{tikzpicture}[>={Stealth},font=\small,box/.style={draw,thick,rounded corners,minimum width=3.3cm,minimum height=1.15cm,align=center}]
+\node[box,fill=defbg] (env) at (0,0) {\textbf{Environment}\\CartPole};
+\node[box,fill=intbg] (q) at (7,0) {\textbf{Q-network} $\theta$};
+\node[box,fill=cardbg] (buf) at (0,-3.2) {\textbf{Replay buffer}\\\footnotesize stored $(s,a,r,s')$};
+\node[box,fill=yellow!25] (loss) at (7,-3.2) {\textbf{Loss}\\(target $-$ prediction)$^2$};
+\node[box,fill=orient] (tgt) at (12.2,-1.6) {\textbf{Target network}\\$\theta^-$ (frozen copy)};
+\draw[->,very thick] (q) -- node[above]{\textcircled{\scriptsize 1} $\epsilon$-greedy action $a$} (env);
+\draw[->,very thick] (env) -- node[left,align=right]{\textcircled{\scriptsize 2} store\\$(s,a,r,s')$} (buf);
+\draw[->,very thick] (buf) -- node[below=2pt]{\textcircled{\scriptsize 3} random mini-batch} (loss);
+\draw[->,very thick] (loss) -- node[left,align=right]{\textcircled{\scriptsize 4} gradient\\step on $\theta$} (q);
+\draw[->,thick,dashed] (q.east) -| node[pos=0.25,above,font=\footnotesize]{\textcircled{\scriptsize 5} copy now and then} (tgt.north);
+\draw[->,thick] (tgt.south) |- node[pos=0.8,above,font=\footnotesize]{target $r+\gamma\max_{a'}Q_{\theta^-}(s',a')$} (loss.east);
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,26 @@
+\documentclass[border=6pt]{standalone}
+\usepackage{amsmath}\usepackage{tikz}\usetikzlibrary{calc,arrows.meta,positioning}
+\usepackage[scaled]{helvet}\renewcommand{\familydefault}{\sfdefault}\usepackage{sansmath}\sansmath
+\definecolor{blue1}{RGB}{47,75,124}\definecolor{gold}{RGB}{227,160,8}\definecolor{intbg}{RGB}{236,243,250}
+\begin{document}
+\begin{tikzpicture}[n/.style={circle,draw=blue1,thick,fill=intbg,minimum size=6.5mm,inner sep=0},
+  inp/.style={n,fill=white}, outp/.style={n,fill=gold!35,draw=gold!80!black}]
+% input
+\foreach \l [count=\i] in {cart position $x$, cart velocity $\dot x$, pole angle $\theta$, pole angular velocity $\dot\theta$}
+  { \node[inp] (i\i) at (0,-\i*1.1) {}; \node[left=3mm of i\i,font=\small] {\l}; }
+% hidden layers
+\foreach \j in {1,...,7} { \node[n] (a\j) at (3.2,-0.25-\j*0.7) {}; \node[n] (b\j) at (5.6,-0.25-\j*0.7) {}; }
+\node at (3.2,-5.75) {$\vdots$}; \node at (5.6,-5.75) {$\vdots$};
+% outputs
+\node[outp] (o1) at (8.4,-2.0) {}; \node[outp] (o2) at (8.4,-3.5) {};
+\node[right=3mm of o1,font=\small,align=left] {$Q(s,\text{push left})$};
+\node[right=3mm of o2,font=\small,align=left] {$Q(s,\text{push right})$};
+\foreach \i in {1,...,4} \foreach \j in {1,...,7} \draw[black!25] (i\i) -- (a\j);
+\foreach \i in {1,...,7} \foreach \j in {1,...,7} \draw[black!18] (a\i) -- (b\j);
+\foreach \i in {1,...,7} \foreach \j in {1,2} \draw[black!25] (b\i) -- (o\j);
+\node[font=\small\bfseries,align=center] at (0,0.1) {state $s$\\(4 numbers)};
+\node[font=\small\bfseries,align=center] at (4.4,0.1) {2 hidden layers, 256 neurons each\\[-1pt]\normalfont\small (ReLU)};
+\node[font=\small\bfseries,align=center] at (8.4,0.1) {one Q-value\\per action};
+\node[font=\small,align=center,text=blue1] at (4.4,-6.5) {all weights together: $\theta$};
+\end{tikzpicture}
+\end{document}
